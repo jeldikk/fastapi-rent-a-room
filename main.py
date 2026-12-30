@@ -1,7 +1,9 @@
 from datetime import datetime
 
-from fastapi import FastAPI, HTTPException, status
+from fastapi import FastAPI, HTTPException, status, Query
 from fastapi.staticfiles import StaticFiles
+from typing import Annotated
+from pydantic import AfterValidator
 
 app = FastAPI(
     title= "Rent a Room", 
@@ -39,6 +41,11 @@ PROPERTIES = [
 
 app.mount("/assets", StaticFiles(directory="assets"), name="assets")
 
+def is_funny_search(search: str) -> str:
+    if 'lol' in search:
+        raise ValueError("search term cannot be a funny one")
+    return search
+
 
 @app.get("/", status_code=status.HTTP_200_OK)
 async def root():
@@ -53,8 +60,18 @@ async def healthcheck():
 
 
 @app.get("/rooms", status_code=status.HTTP_200_OK)
-def get_rooms():
-    return PROPERTIES
+def get_rooms(
+        search: Annotated[str | None, Query(min_length=3, max_length=10, title="Search Query", description="search term to filter items"), AfterValidator(is_funny_search)] = None, 
+        max_price: Annotated[int | None, Query(ge=10, le=1000)] = None
+    ):
+    properties = PROPERTIES
+    if search:
+        properties = [prop for prop in properties if search.casefold() in prop['name'].casefold()]
+
+    if max_price:
+        properties = [prop for prop in properties if prop['price_per_night'] <= max_price]
+
+    return properties
 
 
 @app.get("/rooms/{room_id}", status_code=status.HTTP_200_OK)
