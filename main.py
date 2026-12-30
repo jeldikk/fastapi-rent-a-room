@@ -1,4 +1,3 @@
-import logging
 from datetime import datetime
 
 from fastapi import FastAPI, HTTPException, status
@@ -9,8 +8,6 @@ app = FastAPI(
     version="1.0.0", 
     contact={"name": "jeldi enterprises ltd", "email": "jeldi@example.com"}
     )
-
-logging.basicConfig(format="%(asctime)s: %(message)s", level=logging.INFO, datefmt="%H:%M:%S")
 
 
 @app.get("/", status_code=status.HTTP_200_OK)
