@@ -1,8 +1,8 @@
 from datetime import datetime
-
-from fastapi import FastAPI, HTTPException, status, Query
-from fastapi.staticfiles import StaticFiles
 from typing import Annotated
+
+from fastapi import FastAPI, HTTPException, Query, status
+from fastapi.staticfiles import StaticFiles
 from pydantic import AfterValidator
 
 app = FastAPI(
@@ -61,7 +61,7 @@ async def healthcheck():
 
 @app.get("/rooms", status_code=status.HTTP_200_OK)
 def get_rooms(
-        search: Annotated[str | None, Query(min_length=3, max_length=10, title="Search Query", description="search term to filter items"), AfterValidator(is_funny_search)] = None, 
+        search: Annotated[str | None, Query(min_length=3, max_length=10, title="Search Query", description="Search term to filter items"), AfterValidator(is_funny_search)] = None, 
         max_price: Annotated[int | None, Query(ge=10, le=1000)] = None
     ):
     properties = PROPERTIES
