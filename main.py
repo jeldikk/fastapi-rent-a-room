@@ -1,9 +1,15 @@
+from contextlib import asynccontextmanager
 from datetime import datetime
 from typing import Annotated
 
-from fastapi import FastAPI, HTTPException, Query, status
+from fastapi import FastAPI, HTTPException, Query, Response, status, Depends
 from fastapi.staticfiles import StaticFiles
 from pydantic import AfterValidator, BaseModel, Field, field_validator
+from database import create_db_and_tables, SessionDep
+
+from data import PROPERTIES
+from sqlmodel import select
+
 
 openapi_tags = [
     {
@@ -12,7 +18,18 @@ openapi_tags = [
     }
 ]
 
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    # setup and initializations all happen before yield
+    print("Initializing all environment before yield")
+    create_db_and_tables()
+    yield
+    # teardown happens after yield
+    print("teardown happens after yield")
+
+
 app = FastAPI(
+    lifespan=lifespan,
     title= "Rent a Room", 
     description="Book a stay in a house or room", 
     version="1.0.0", 
@@ -47,32 +64,6 @@ class RoomQuery(BaseModel):
         return search
 
 
-PROPERTIES = [
-    {
-        "id": 1,
-        "kind": "apartment",
-        "name": "Sunny 2-bedroom apartment",
-        "price_per_night": 200,
-        "bedrooms": 2,
-        "bathrooms": 3
-    },
-    {
-        "id": 2,
-        "kind": "house",
-        "name": "Cozy 3-bedroom house",
-        "price_per_night": 350,
-        "bedrooms": 3,
-        "bathrooms": 2
-    },
-    {
-        "id": 3,
-        "kind": "studio",
-        "name": "Modern studio near museum",
-        "price_per_night": 150,
-        "bedrooms": 1,
-        "bathrooms": 1
-    }
-]
 
 app.mount("/assets", StaticFiles(directory="assets"), name="assets")
 
@@ -111,11 +102,14 @@ async def healthcheck():
          response_description="A list of rooms matching the filter criteria"
         )
 def get_rooms(
-        params: Annotated[RoomQuery, Query()]
+        params: Annotated[RoomQuery, Query()],
+        session: SessionDep
     ):
+
+    db_result = session.exec(select(5))
     properties = PROPERTIES
     if params.search:
-        properties = [prop for prop in properties if params.search.casefold() in params.search.casefold()]
+        properties = [prop for prop in properties if params.search.casefold() in prop['name'].casefold()]
 
     if params.max_price:
         properties = [prop for prop in properties if prop['price_per_night'] <= params.max_price]
@@ -129,3 +123,13 @@ def get_room_by_id(room_id: int):
         if prop.get("id", None) == room_id:
             return prop
     raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Room not found")
+
+
+@app.get("/preferences", status_code=status.HTTP_200_OK, tags=["preferences"])
+def set_preferences(response: Response):
+    response.set_cookie(key="theme", value="dark")
+    response.set_cookie(key="language", value="en")
+    return {
+        "message": "Preferences Updated"
+    }
+
